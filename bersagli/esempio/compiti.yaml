@@ -1,0 +1,9 @@
+compiti:
+  - id: aggiungi
+    nome: Aggiungi una cosa alla lista
+    utente: nessuno
+    inizio: /
+    passi:
+      - scrivi: { campo: Cosa serve, testo: "Pane {unico}" }
+      - tocca: Aggiungi
+    riuscito_se: { testo: "Pane {unico}" }

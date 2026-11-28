@@ -1,0 +1,11 @@
+node_modules/
+risultati/
+.bersagli/
+.DS_Store
+*.log
+.env
+.env.*
+
+# La configurazione delle app collaudate resta sul computer: nella repo c'è solo l'esempio.
+bersagli/*
+!bersagli/esempio/

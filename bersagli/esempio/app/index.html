@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lista della spesa</title>
+<style>
+  body { margin: 0; padding: 20px; font: 17px system-ui, sans-serif; color: #1c1c1e; background: #fff; }
+  form { display: flex; gap: 8px; align-items: end; }
+  label { flex: 1; }
+  input { width: 100%; box-sizing: border-box; height: 44px; font-size: 16px; }
+  /* Difetti voluti, per vedere i controlli in azione: pulsante basso, testo chiaro e minuscolo */
+  button { height: 28px; }
+  small { font-size: 11px; color: #b5b5b5; }
+</style>
+</head>
+<body>
+<h1>Lista della spesa</h1>
+<form>
+  <label>Cosa serve<input name="cosa" required></label>
+  <button>Aggiungi</button>
+</form>
+<ul></ul>
+<small>La lista si svuota ricaricando la pagina.</small>
+<script>
+  document.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const campo = e.target.cosa;
+    const voce = document.createElement('li');
+    voce.textContent = campo.value;
+    document.querySelector('ul').append(voce);
+    campo.value = '';
+  });
+</script>
+</body>
+</html>

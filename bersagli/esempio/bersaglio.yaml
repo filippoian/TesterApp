@@ -1,0 +1,7 @@
+# App di esempio, minuscola: serve a provare il Collaudatore e a mostrare come si configura un bersaglio.
+titolo: Lista della spesa (esempio)
+url: http://127.0.0.1:4310
+dispositivi: [iphone, android]
+utenti: {}
+schermate:
+  - { nome: Lista, percorso: /, utente: nessuno }
