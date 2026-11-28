@@ -171,12 +171,26 @@ async function aspettaProssimo(pagina: Page, passi: Passo[], conUnico: (t: strin
     for (const p of possibili) {
       const trovato = await trova(pagina, conUnico(p.nome), p.genere, 0);
       if (!trovato) continue;
-      const pronto = p.genere === 'testo' || (await trovato.elemento.tap({ trial: true, timeout: 500 }).then(() => true, () => false));
-      if (pronto) return Date.now() - inizio;
+      if (p.genere === 'testo' || (await utilizzabile(trovato.elemento))) return Date.now() - inizio;
     }
     await pagina.waitForTimeout(50);
   }
   return Date.now() - inizio;
+}
+
+/**
+ * Fermo, attivo e non nascosto da un'animazione di cambio schermata. Non deve scorrere la pagina:
+ * altrimenti gli scorrimenti necessari non si conterebbero più.
+ */
+function utilizzabile(elemento: Locator) {
+  return elemento.evaluate(async (el) => {
+    const prima = el.getBoundingClientRect();
+    await new Promise((fatto) => requestAnimationFrame(() => requestAnimationFrame(fatto)));
+    const dopo = el.getBoundingClientRect();
+    if (Math.abs(prima.x - dopo.x) + Math.abs(prima.y - dopo.y) > 0.5 || (el as HTMLButtonElement).disabled) return false;
+    // Durante una transizione tra schermate il tocco finisce sulla radice della pagina
+    return document.elementFromPoint(dopo.x + dopo.width / 2, dopo.y + dopo.height / 2) !== document.documentElement;
+  }, undefined, { timeout: 500 }).catch(() => false);
 }
 
 async function aspettaSuccesso(pagina: Page, compito: Compito, conUnico: (t: string) => string) {
