@@ -9,9 +9,12 @@
   },
   "scripts": {
     "percorsi": "node src/cli.ts percorsi",
+    "prestazioni": "node src/cli.ts prestazioni",
+    "collauda": "node src/cli.ts tutto",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@jridgewell/trace-mapping": "^0.3.31",
     "axe-core": "^4.14.1",
     "playwright": "^1.65.1",
     "yaml": "^2.9.1"

@@ -18,7 +18,8 @@ export async function aspettaFerma(pagina: Page, quieteMs = 600, massimoMs = 800
     while (Date.now() - inizio < massimoMs) {
       await pagina.waitForTimeout(100);
       const adesso = await pagina
-        .evaluate(() => `${document.body?.innerHTML.length}:${document.body?.innerText.length}`)
+        // Elementi e testo, non gli stili: un'animazione continua non deve sembrare un caricamento
+        .evaluate(() => `${document.getElementsByTagName('*').length}:${document.body?.innerText.length}`)
         .catch(() => 'in cambiamento');
       if (adesso !== impronta) { impronta = adesso; ultima = Date.now(); }
       if (inCorso === 0 && Date.now() - ultima >= quieteMs) break;

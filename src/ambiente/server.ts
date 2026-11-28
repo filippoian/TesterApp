@@ -4,6 +4,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import http from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
+import { createGzip } from 'node:zlib';
 
 const TIPI: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
@@ -39,8 +40,13 @@ export async function avviaServer({ porta, cartella, api }: OpzioniServer) {
         if (extname(file) && file !== cartella) { risposta.writeHead(404); risposta.end(); return; }
         file = join(cartella, 'index.html');
       }
-      risposta.writeHead(200, { 'content-type': TIPI[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-      createReadStream(file).pipe(risposta);
+      const tipo = TIPI[extname(file)] ?? 'application/octet-stream';
+      // Compressione come su un server vero, altrimenti il peso scaricato risulterebbe gonfiato
+      const comprime = /^text\/|javascript|json|svg/.test(tipo) && /\bgzip\b/.test(String(richiesta.headers['accept-encoding'] ?? ''));
+      risposta.writeHead(200, { 'content-type': tipo, 'cache-control': 'no-cache', ...(comprime ? { 'content-encoding': 'gzip' } : {}) });
+      const flusso = createReadStream(file);
+      if (comprime) flusso.pipe(createGzip()).pipe(risposta);
+      else flusso.pipe(risposta);
     } catch {
       if (!risposta.headersSent) risposta.writeHead(500);
       risposta.end();

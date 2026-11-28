@@ -1,4 +1,5 @@
 // Forme dei dati condivise: configurazione di un'app da collaudare e risultati.
+import type { Prestazioni } from './prestazioni/tipi.ts';
 
 export interface Utente {
   email: string;
@@ -142,4 +143,5 @@ export interface Risultato {
   schermate: SchermataVisitata[];
   segnalazioni: Segnalazione[];
   richiesteBloccate: string[];
+  prestazioni?: Prestazioni;
 }

@@ -12,10 +12,16 @@
   /* Difetti voluti, per vedere i controlli in azione: pulsante basso, testo chiaro e minuscolo */
   button { height: 28px; }
   small { font-size: 11px; color: #b5b5b5; }
+  /* Difetti di velocità voluti: un'animazione che cambia le dimensioni e una che non finisce mai */
+  li { overflow: hidden; animation: entra .5s ease-out; }
+  @keyframes entra { from { height: 0 } to { height: 24px } }
+  .luce { width: 12px; height: 12px; border-radius: 6px; background: #34c759; animation: pulsa 1.2s infinite alternate; }
+  @keyframes pulsa { to { box-shadow: 0 0 0 6px #34c75933 } }
 </style>
 </head>
 <body>
 <h1>Lista della spesa</h1>
+<div class="luce" aria-hidden="true"></div>
 <form>
   <label>Cosa serve<input name="cosa" required></label>
   <button>Aggiungi</button>
@@ -23,8 +29,14 @@
 <ul></ul>
 <small>La lista si svuota ricaricando la pagina.</small>
 <script>
+  // Difetto voluto: un calcolo inutile che blocca il telefono a ogni aggiunta
+  function riordinaTutto() {
+    const fine = performance.now() + 90;
+    while (performance.now() < fine) { /* occupato */ }
+  }
   document.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
+    riordinaTutto();
     const campo = e.target.cosa;
     const voce = document.createElement('li');
     voce.textContent = campo.value;

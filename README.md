@@ -11,7 +11,7 @@ con dati finti**.
 | Compiti utente: tocchi, caratteri, scorrimenti, schermate, attese, passi in più | ✅ fase 1 |
 | Visita di tutte le schermate (anche scoperte dai collegamenti), errori e richieste fallite | ✅ fase 1 |
 | Design, caratteri, contrasto (anche tema scuro), pulsanti piccoli, accessibilità | ✅ regole automatiche |
-| Velocità e ottimizzazione: scatti, blocchi, spostamenti di pagina, peso (CPU rallentata 4×) | ⏳ fase 2 |
+| Velocità e ottimizzazione: risposta ai tocchi, scatti, blocchi, salti, peso, memoria (CPU rallentata 4×) | ✅ fase 2 |
 | Robustezza: doppi tocchi, dati assurdi, campi vuoti, rete che cade, indietro e ricarica | ⏳ fase 3 |
 | Ogni singolo comando, stile, funzioni utili mancanti e funzioni inutili (con Claude Code) | ⏳ fase 4 |
 | Report completo con confronto prima/dopo | ⏳ fase 5 |
@@ -33,10 +33,34 @@ npm run percorsi -- esempio                      # prova con l'app di esempio in
 npm run percorsi -- <bersaglio>                  # compiti e schermate, iPhone e Android
 npm run percorsi -- <bersaglio> --compito <id> --dispositivo iphone --senza-schermate
 npm run percorsi -- <bersaglio> --visibile       # guarda il browser mentre lavora
+
+npm run prestazioni -- <bersaglio>               # velocità, scatti, peso e memoria
+npm run prestazioni -- <bersaglio> --ripetizioni 1   # giro veloce, meno preciso
+npm run collauda -- <bersaglio>                  # percorsi e prestazioni in un unico report
 ```
 
 I risultati vanno in `risultati/<bersaglio>/<data>_<versione>/`: `report.html` (si apre nel browser),
-`dati.json`, le foto e il video dei compiti falliti.
+`dati.json`, le foto, il video dei compiti falliti e le tracce.
+
+## Come si misurano le prestazioni
+
+Chromium con il processore rallentato 4 volte, come un telefono Android medio. Ogni valore è quello centrale
+di tre prove; chiudi i programmi pesanti prima di lanciare.
+
+| Cosa | Come |
+|---|---|
+| Prima apertura | cache vuota e rete 4G simulata |
+| Peso | cosa si scarica, quanta parte del codice non serve, librerie e file più grandi |
+| Tocchi dei compiti | risposta, tempo fino all'ultimo cambiamento, blocchi, fotogrammi in ritardo, salti |
+| Schermate | contenuto, richieste doppie, continue o lente, lavoro e animazioni da ferma, scorrimento |
+| Memoria | 6 giri tra le schermate toccando i collegamenti |
+| Riduci movimento | quali spostamenti restano quando il telefono chiede di ridurli |
+
+Il responsabile si trova con il campionamento del processore e le **source map**: se l'app le pubblica nella
+cartella locale (con Vite: `vite build --sourcemap`), il report nomina file e componenti; altrimenti mostra i
+nomi dei file compressi. Le animazioni dei componenti si riconoscono per le app React.
+
+Per ogni compito si salva una traccia (`tracce/*.json.gz`) che si apre negli strumenti per sviluppatori di Chrome.
 
 ## Aggiungere un'app
 
@@ -82,4 +106,7 @@ Per entrare con un utente: `accesso: { percorso: /api/... }`, una richiesta POST
 - WebKit di Playwright non è un iPhone: tastiera, microfono, bordi dello schermo e gesti di sistema vanno
   provati sul telefono vero.
 - I tempi sono misurati su un computer: servono per confrontare prima e dopo.
+- Le prestazioni si misurano solo con Chromium: grafica, batteria e calore di un telefono vero sono diversi.
+- Il service worker è bloccato: le aperture successive di un'app installata possono essere più rapide.
+- Il server locale comprime i file come farebbe un server ben configurato; in produzione può essere diverso.
 - Le segnalazioni automatiche sono indizi da valutare, non ordini.

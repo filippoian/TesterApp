@@ -17,6 +17,16 @@ export interface OpzioniGiro {
   cartella: string;
   bloccate: Set<string>;
   raccolta: Raccolta;
+  /** Per le misure di prestazioni: niente foto, controlli o video, che peserebbero sui tempi. */
+  misure?: Misuratore;
+}
+
+export interface Misuratore {
+  apri(utente: string): Promise<Page>;
+  /** Aspetta che la prima schermata sia ferma. */
+  arrivo(): Promise<void>;
+  /** Esegue un'azione misurandola; "seguito" aspetta ciò che permette di continuare. */
+  azione(passo: string, schermata: string, agisci: () => Promise<void>, seguito: () => Promise<unknown>): Promise<void>;
 }
 
 function leggiPasso(p: Passo): { descrizione: string; nome: string; genere: Genere } {
@@ -47,13 +57,15 @@ export async function eseguiCompito(
     id: compito.id, nome: compito.nome, dispositivo, riuscito: false,
     tocchi: 0, caratteri: 0, scorrimenti: 0, schermate: [], attesaMs: 0, stimaSecondi: 0, passi: [],
   };
-  const contesto = await nuovoContesto(browser, b, dispositivo, {
+  const misure = o.misure;
+  const contesto = misure ? null : await nuovoContesto(browser, b, dispositivo, {
     utente: compito.utente, bloccate: o.bloccate, video: visibile ? undefined : cartellaVideo,
   });
-  const pagina = await contesto.newPage();
+  const pagina = misure ? await misure.apri(compito.utente) : await contesto!.newPage();
+  const scatta = (nomeFile: string) => (misure ? Promise.resolve(undefined) : fotografa(pagina, o.cartella, nomeFile));
   const nome = (percorso: string) => nomeSchermata(b, percorso, compito.utente);
   let schermata = nome(compito.inizio);
-  ascoltaErrori(pagina, b.ignora ?? [], (t) => {
+  if (!misure) ascoltaErrori(pagina, b.ignora ?? [], (t) => {
     // Prima dell'accesso la richiesta "chi sono?" risponde 401: è normale
     if (compito.utente === 'nessuno' && t.regola.startsWith('http-401')) return;
     o.raccolta.aggiungi(t, schermata, dispositivo);
@@ -64,14 +76,14 @@ export async function eseguiCompito(
     if (esito.schermate.at(-1) === attuale) return undefined;
     schermata = nome(attuale);
     esito.schermate.push(attuale);
-    const foto = await fotografa(pagina, o.cartella, `${prefisso}-${esito.schermate.length}-${attuale}`);
-    await esamina(pagina, o.raccolta, schermata, dispositivo, foto);
+    const foto = await scatta(`${prefisso}-${esito.schermate.length}-${attuale}`);
+    if (foto) await esamina(pagina, o.raccolta, schermata, dispositivo, foto);
     return foto;
   };
 
   try {
     await pagina.goto(compito.inizio);
-    await aspettaFerma(pagina);
+    await (misure ? misure.arrivo() : aspettaFerma(pagina));
     let attesa = 0;
     let fotoSchermata = await nuovaSchermata();
     let successo: Promise<boolean> | null = null;
@@ -93,35 +105,48 @@ export async function eseguiCompito(
       esito.attesaMs += attesa;
 
       // Il messaggio di riuscita può durare poco: lo si aspetta già mentre si compie l'ultimo passo
+      const ultimo = i === compito.passi.length - 1;
       let daAzione = 0;
-      if (i === compito.passi.length - 1) {
+      if (ultimo && !misure) {
         successo = aspettaSuccesso(pagina, compito, conUnico).then((visto) => {
           attesaRisultato = Date.now() - daAzione;
           return visto;
         });
       }
 
-      daAzione = Date.now();
-      if (passo.tocca !== undefined) {
-        await elemento.tap();
-        esito.tocchi++;
-      } else if (passo.scrivi) {
-        const testo = conUnico(passo.scrivi.testo);
-        await elemento.tap();
-        await elemento.fill('');
-        await elemento.pressSequentially(testo, { delay: 8 });
-        esito.tocchi++;
-        esito.caratteri += testo.length;
-      } else if (passo.scegli) {
-        const valore = await elemento.evaluate((el, cercata) =>
-          [...((el as HTMLSelectElement).options ?? [])].find((v) => v.text.includes(cercata))?.value, passo.scegli.opzione);
-        if (valore === undefined) throw new Error(`Passo ${i + 1}: nel menu «${cercato}» non c'è «${passo.scegli.opzione}».`);
-        await elemento.selectOption(valore);
-        esito.tocchi += 2; // aprire il menu e scegliere
+      const agisci = async () => {
+        daAzione = Date.now();
+        if (passo.tocca !== undefined) {
+          await elemento.tap();
+          esito.tocchi++;
+        } else if (passo.scrivi) {
+          const testo = conUnico(passo.scrivi.testo);
+          await elemento.tap();
+          await elemento.fill('');
+          // Durante le misure si scrive al ritmo di una persona veloce
+          await elemento.pressSequentially(testo, { delay: misure ? 60 : 8 });
+          esito.tocchi++;
+          esito.caratteri += testo.length;
+        } else if (passo.scegli) {
+          const valore = await elemento.evaluate((el, cercata) =>
+            [...((el as HTMLSelectElement).options ?? [])].find((v) => v.text.includes(cercata))?.value, passo.scegli.opzione);
+          if (valore === undefined) throw new Error(`Passo ${i + 1}: nel menu «${cercato}» non c'è «${passo.scegli.opzione}».`);
+          await elemento.selectOption(valore);
+          esito.tocchi += 2; // aprire il menu e scegliere
+        }
+      };
+      const prossimo = () => aspettaProssimo(pagina, compito.passi.slice(i + 1), conUnico);
+      if (misure) {
+        await misure.azione(descrizione, schermata, agisci,
+          ultimo ? () => (successo = aspettaSuccesso(pagina, compito, conUnico)) : prossimo);
+      } else {
+        await agisci();
       }
-      if (i === compito.passi.length - 1) break;
-      attesa = await aspettaProssimo(pagina, compito.passi.slice(i + 1), conUnico);
-      await aspettaFerma(pagina);
+      if (ultimo) break;
+      if (!misure) {
+        attesa = await prossimo();
+        await aspettaFerma(pagina);
+      }
       fotoSchermata = await nuovaSchermata();
     }
 
@@ -130,9 +155,9 @@ export async function eseguiCompito(
     }
     esito.riuscito = true;
     esito.attesaMs += attesaRisultato;
-    await aspettaFerma(pagina);
+    if (!misure) await aspettaFerma(pagina);
     let foto = await nuovaSchermata();
-    if (!foto) {
+    if (!foto && !misure) {
       // Stessa schermata ma con il risultato sopra: è uno stato nuovo, si ricontrolla
       foto = await fotografa(pagina, o.cartella, `${prefisso}-fine`);
       await esamina(pagina, o.raccolta, schermata, dispositivo, foto);
@@ -140,12 +165,12 @@ export async function eseguiCompito(
     esito.passi.push({ descrizione: 'risultato', saltato: false, attesaMs: attesaRisultato, scorrimenti: 0, schermata, foto });
   } catch (e) {
     esito.errore = (e as Error).message.split('\n')[0];
-    const foto = await fotografa(pagina, o.cartella, `${prefisso}-errore`).catch(() => undefined);
+    const foto = await scatta(`${prefisso}-errore`).catch(() => undefined);
     esito.passi.push({ descrizione: 'errore', saltato: false, attesaMs: 0, scorrimenti: 0, schermata, foto });
   }
 
-  const video = pagina.video();
-  await contesto.close();
+  const video = contesto ? pagina.video() : null;
+  await contesto?.close();
   // Il video si conserva solo se qualcosa è andato storto
   if (video && !esito.riuscito) {
     esito.video = `video/${prefisso}.webm`;
