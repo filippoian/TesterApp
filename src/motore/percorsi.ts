@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import type { Browser, Locator, Page } from 'playwright';
 import { ascoltaErrori } from '../controlli/errori.ts';
 import type { Raccolta } from '../controlli/raccolta.ts';
-import type { Bersaglio, Compito, EsitoCompito, NomeDispositivo, Passo } from '../tipi.ts';
+import type { Bersaglio, Compito, EsitoCompito, NomeDispositivo } from '../tipi.ts';
 import { aspettaFerma } from './attesa.ts';
 import { nuovoContesto } from './browser.ts';
 import { esamina, fotografa, modello, nomeSchermata } from './esamina.ts';
-import { trova, type Genere } from './trova.ts';
+import { aspettaProssimo, aspettaSuccesso, leggiPasso, scegli } from './passi.ts';
+import { trova } from './trova.ts';
 
 // Tempi medi di una persona al telefono, usati solo per la stima (secondi)
 const PERSONA = { tocco: 1.1, carattere: 0.3, scorrimento: 1, nuovaSchermata: 1.2 };
@@ -27,14 +28,6 @@ export interface Misuratore {
   arrivo(): Promise<void>;
   /** Esegue un'azione misurandola; "seguito" aspetta ciò che permette di continuare. */
   azione(passo: string, schermata: string, agisci: () => Promise<void>, seguito: () => Promise<unknown>): Promise<void>;
-}
-
-function leggiPasso(p: Passo): { descrizione: string; nome: string; genere: Genere } {
-  const coda = p.facoltativo ? ' (solo se serve)' : '';
-  if (p.tocca !== undefined) return { descrizione: `tocca «${p.tocca}»${coda}`, nome: p.tocca, genere: 'tocco' };
-  if (p.scrivi) return { descrizione: `scrivi in «${p.scrivi.campo}»${coda}`, nome: p.scrivi.campo, genere: 'campo' };
-  if (p.scegli) return { descrizione: `scegli «${p.scegli.opzione}» in «${p.scegli.campo}»${coda}`, nome: p.scegli.campo, genere: 'campo' };
-  return { descrizione: `attendi «${p.attendi}»${coda}`, nome: p.attendi!, genere: 'testo' };
 }
 
 /** Quante "ditate" di scorrimento servono perché l'elemento compaia. */
@@ -128,10 +121,7 @@ export async function eseguiCompito(
           esito.tocchi++;
           esito.caratteri += testo.length;
         } else if (passo.scegli) {
-          const valore = await elemento.evaluate((el, cercata) =>
-            [...((el as HTMLSelectElement).options ?? [])].find((v) => v.text.includes(cercata))?.value, passo.scegli.opzione);
-          if (valore === undefined) throw new Error(`Passo ${i + 1}: nel menu «${cercato}» non c'è «${passo.scegli.opzione}».`);
-          await elemento.selectOption(valore);
+          await scegli(elemento, cercato, passo.scegli.opzione);
           esito.tocchi += 2; // aprire il menu e scegliere
         }
       };
@@ -182,44 +172,4 @@ export async function eseguiCompito(
     esito.tocchi * PERSONA.tocco + esito.caratteri * PERSONA.carattere + esito.scorrimenti * PERSONA.scorrimento +
     esito.schermate.length * PERSONA.nuovaSchermata + esito.attesaMs / 1000);
   return esito;
-}
-
-/**
- * Dopo un'azione: quanto passa prima che si possa fare il passo successivo (elemento visibile, fermo e
- * non coperto). Se il successivo è facoltativo, vale il primo che si può fare.
- */
-async function aspettaProssimo(pagina: Page, passi: Passo[], conUnico: (t: string) => string) {
-  const inizio = Date.now();
-  const obbligatorio = passi.findIndex((p) => !p.facoltativo);
-  const possibili = passi.slice(0, obbligatorio < 0 ? passi.length : obbligatorio + 1).map(leggiPasso);
-  while (Date.now() - inizio < 10_000) {
-    for (const p of possibili) {
-      const trovato = await trova(pagina, conUnico(p.nome), p.genere, 0);
-      if (!trovato) continue;
-      if (p.genere === 'testo' || (await utilizzabile(trovato.elemento))) return Date.now() - inizio;
-    }
-    await pagina.waitForTimeout(50);
-  }
-  return Date.now() - inizio;
-}
-
-/**
- * Fermo, attivo e non nascosto da un'animazione di cambio schermata. Non deve scorrere la pagina:
- * altrimenti gli scorrimenti necessari non si conterebbero più.
- */
-function utilizzabile(elemento: Locator) {
-  return elemento.evaluate(async (el) => {
-    const prima = el.getBoundingClientRect();
-    await new Promise((fatto) => requestAnimationFrame(() => requestAnimationFrame(fatto)));
-    const dopo = el.getBoundingClientRect();
-    if (Math.abs(prima.x - dopo.x) + Math.abs(prima.y - dopo.y) > 0.5 || (el as HTMLButtonElement).disabled) return false;
-    // Durante una transizione tra schermate il tocco finisce sulla radice della pagina
-    return document.elementFromPoint(dopo.x + dopo.width / 2, dopo.y + dopo.height / 2) !== document.documentElement;
-  }, undefined, { timeout: 500 }).catch(() => false);
-}
-
-async function aspettaSuccesso(pagina: Page, compito: Compito, conUnico: (t: string) => string) {
-  const { testo, percorso } = compito.riuscito_se;
-  if (testo) return !!(await trova(pagina, conUnico(testo), 'testo', 15_000));
-  return pagina.waitForURL((u) => new RegExp(percorso!).test(u.pathname), { timeout: 15_000 }).then(() => true, () => false);
 }

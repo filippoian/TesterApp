@@ -10,6 +10,7 @@
   "scripts": {
     "percorsi": "node src/cli.ts percorsi",
     "prestazioni": "node src/cli.ts prestazioni",
+    "robustezza": "node src/cli.ts robustezza",
     "collauda": "node src/cli.ts tutto",
     "typecheck": "tsc --noEmit"
   },

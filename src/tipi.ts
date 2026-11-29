@@ -1,5 +1,6 @@
 // Forme dei dati condivise: configurazione di un'app da collaudare e risultati.
 import type { Prestazioni } from './prestazioni/tipi.ts';
+import type { Robustezza } from './robustezza/tipi.ts';
 
 export interface Utente {
   email: string;
@@ -23,6 +24,8 @@ export interface Compito {
   inizio: string;
   passi: Passo[];
   riuscito_se: { testo?: string; percorso?: string };
+  /** Dove controllare, dopo le prove dell'utente cattivo, quante volte il dato è stato salvato. */
+  verifica?: { percorso: string; testo: string };
 }
 
 export interface Schermata {
@@ -43,8 +46,11 @@ export interface Bersaglio {
   /** Dimensioni dello schermo utile, per dispositivo (se diverse da quelle del profilo). */
   finestre?: Partial<Record<NomeDispositivo, { width: number; height: number }>>;
   utenti: Record<string, Utente>;
-  /** Richiesta POST (JSON con email e password) che apre la sessione. */
-  accesso?: { percorso: string };
+  /**
+   * Richiesta POST (JSON con email e password) che apre la sessione. "controllo" è la richiesta con cui
+   * l'app chiede chi è collegato: nelle prove sulle schermate la si lascia funzionare.
+   */
+  accesso?: { percorso: string; controllo?: string };
   schermate: Schermata[];
   /** Quante schermate scoperte seguendo i collegamenti si visitano in più. */
   maxScoperte?: number;
@@ -84,6 +90,16 @@ export interface Esempio {
   schermate: string[];
   /** La prima schermata in cui si è visto. */
   foto?: string;
+  /** Per i problemi trovati dall'utente cattivo. */
+  riproduzione?: Riproduzione;
+}
+
+export interface Riproduzione {
+  passi: string[];
+  video?: string;
+  foto?: string;
+  /** "visto 2 volte su 2". */
+  conferme: string;
 }
 
 /** Segnalazione appena trovata da un controllo, prima di unire i doppioni. */
@@ -91,6 +107,7 @@ export type Trovata = Omit<Segnalazione, 'id' | 'dispositivi' | 'schermate' | 'f
   /** Nome breve e fisso della regola violata. */
   regola: string;
   esempi?: string[];
+  riproduzione?: Riproduzione;
 };
 
 export interface PassoEseguito {
@@ -144,4 +161,5 @@ export interface Risultato {
   segnalazioni: Segnalazione[];
   richiesteBloccate: string[];
   prestazioni?: Prestazioni;
+  robustezza?: Robustezza;
 }

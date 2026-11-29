@@ -36,6 +36,9 @@ export function caricaBersaglio(nome: string): Bersaglio {
     controllaUtente(b, c.utente, `compito "${c.id}"`);
     c.passi = c.passi.map((p) => compilaPasso(b, c, p));
     if (!c.riuscito_se?.testo && !c.riuscito_se?.percorso) throw new Error(`Compito "${c.id}": manca "riuscito_se".`);
+    if (c.verifica && !(c.verifica.percorso && c.verifica.testo?.includes('{unico}'))) {
+      throw new Error(`Compito "${c.id}": "verifica" vuole un percorso e un testo che contenga {unico}.`);
+    }
   }
   for (const s of b.schermate) controllaUtente(b, s.utente, `schermata "${s.nome}"`);
   return b;

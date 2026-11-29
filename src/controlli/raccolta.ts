@@ -15,7 +15,7 @@ export function creaRaccolta() {
 
   // Una segnalazione per regola: dove e con quali elementi si ripete sta negli esempi
   function aggiungi(t: Trovata, schermata: string, dispositivo: string, foto?: string) {
-    const { regola, esempi = [], ...resto } = t;
+    const { regola, esempi = [], riproduzione, ...resto } = t;
     const id = createHash('sha1').update(regola).digest('hex').slice(0, 10);
     const s = tutte.get(id) ?? { ...resto, id, schermate: [], dispositivi: [], esempi: [], foto };
     unisci(s.schermate, schermata);
@@ -24,6 +24,7 @@ export function creaRaccolta() {
       let esempio = s.esempi.find((x) => x.testo === testo);
       if (!esempio) s.esempi.push((esempio = { testo, schermate: [], foto }));
       unisci(esempio.schermate, schermata);
+      esempio.riproduzione ??= riproduzione;
     }
     if (ORDINE[t.gravita] < ORDINE[s.gravita]) s.gravita = t.gravita;
     s.foto ??= foto;

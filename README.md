@@ -12,7 +12,7 @@ con dati finti**.
 | Visita di tutte le schermate (anche scoperte dai collegamenti), errori e richieste fallite | ✅ fase 1 |
 | Design, caratteri, contrasto (anche tema scuro), pulsanti piccoli, accessibilità | ✅ regole automatiche |
 | Velocità e ottimizzazione: risposta ai tocchi, scatti, blocchi, salti, peso, memoria (CPU rallentata 4×) | ✅ fase 2 |
-| Robustezza: doppi tocchi, dati assurdi, campi vuoti, rete che cade, indietro e ricarica | ⏳ fase 3 |
+| Robustezza: doppi tocchi, dati assurdi, campi vuoti, rete che cade, indietro e ricarica, accessi | ✅ fase 3 |
 | Ogni singolo comando, stile, funzioni utili mancanti e funzioni inutili (con Claude Code) | ⏳ fase 4 |
 | Report completo con confronto prima/dopo | ⏳ fase 5 |
 | App native iOS/Android (Maestro), temperatura e batteria | ⏳ fase 6 |
@@ -36,11 +36,14 @@ npm run percorsi -- <bersaglio> --visibile       # guarda il browser mentre lavo
 
 npm run prestazioni -- <bersaglio>               # velocità, scatti, peso e memoria
 npm run prestazioni -- <bersaglio> --ripetizioni 1   # giro veloce, meno preciso
-npm run collauda -- <bersaglio>                  # percorsi e prestazioni in un unico report
+npm run robustezza -- <bersaglio>                # l'utente cattivo
+npm run robustezza -- <bersaglio> --categoria rete --compito <id>
+npm run robustezza -- <bersaglio> --minuti 8      # a tappe: poi --riprendi <cartella>
+npm run collauda -- <bersaglio>                  # tutto in un unico report
 ```
 
 I risultati vanno in `risultati/<bersaglio>/<data>_<versione>/`: `report.html` (si apre nel browser),
-`dati.json`, le foto, il video dei compiti falliti e le tracce.
+`dati.json`, le foto, le tracce e un video per ogni compito fallito o problema trovato.
 
 ## Come si misurano le prestazioni
 
@@ -61,6 +64,29 @@ cartella locale (con Vite: `vite build --sourcemap`), il report nomina file e co
 nomi dei file compressi. Le animazioni dei componenti si riconoscono per le app React.
 
 Per ogni compito si salva una traccia (`tracce/*.json.gz`) che si apre negli strumenti per sviluppatori di Chrome.
+
+## L'utente cattivo
+
+Ogni prova parte da un telefono nuovo. Prima il compito si esegue normalmente, per capire quale tocco salva i
+dati; poi si ripete sabotandolo.
+
+| Categoria (`--categoria`) | Cosa fa |
+|---|---|
+| `doppi` | doppio tocco su ogni pulsante; tocchi ripetuti con il server lento |
+| `dati` | campi vuoti, spazi, testi lunghissimi, emoji, codice HTML, apici, numeri assurdi, email e password sbagliate |
+| `rete` | rete che sparisce, risposta persa, server guasto, server lentissimo, accesso scaduto |
+| `indietro` | «indietro» mentre salva, dopo aver salvato, a metà compilazione |
+| `ricarica` | ricarica mentre salva e a metà compilazione |
+| `schermate` | ogni schermata con server guasto, senza rete, con dati lenti, con un elemento che non esiste |
+| `accessi` | dati letti senza accesso o con un altro utente, password provate a ripetizione |
+
+- Ogni problema ha i passi per rifarlo, un video e una foto. La prova viene ripetuta: il report dice se il
+  problema si è visto 1 volta su 2 o 2 su 2.
+- Per contare i doppioni conviene dire dove guardare: `verifica: { percorso: /elenco, testo: "Pane {unico}" }`
+  nel compito. Senza, si contano solo le richieste accettate dal server.
+- `accesso: { controllo: /api/me }` indica la richiesta «chi è collegato?», da lasciar funzionare nelle prove
+  sulle schermate.
+- Le prove in cui non si riesce a giudicare risultano «non valutate», con il motivo.
 
 ## Aggiungere un'app
 
@@ -109,4 +135,8 @@ Per entrare con un utente: `accesso: { percorso: /api/... }`, una richiesta POST
 - Le prestazioni si misurano solo con Chromium: grafica, batteria e calore di un telefono vero sono diversi.
 - Il service worker è bloccato: le aperture successive di un'app installata possono essere più rapide.
 - Il server locale comprime i file come farebbe un server ben configurato; in produzione può essere diverso.
+- L'utente cattivo agisce sui compiti scritti e sulle schermate elencate, non su ogni pulsante dell'app.
+- Il «salvataggio» provato è l'ultimo passo del compito che manda dati al server.
+- I messaggi di errore si riconoscono da parole italiane comuni («riprova», «non è riuscito»…): un messaggio
+  scritto in modo molto diverso può non essere riconosciuto.
 - Le segnalazioni automatiche sono indizi da valutare, non ordini.

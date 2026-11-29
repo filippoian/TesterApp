@@ -2,6 +2,12 @@
 titolo: Lista della spesa (esempio)
 url: http://127.0.0.1:4310
 dispositivi: [iphone, android]
-utenti: {}
+# Utenti finti, per provare le schermate con accesso e l'utente malintenzionato
+utenti:
+  capo: { email: capo@esempio.test, password: prova }
+  ospite: { email: ospite@esempio.test, password: prova }
+accesso: { percorso: /api/accesso }
 schermate:
   - { nome: Lista, percorso: /, utente: nessuno }
+  - { nome: Lista, percorso: /, utente: ospite }
+  - { nome: Note del capo, percorso: /note.html, utente: capo }

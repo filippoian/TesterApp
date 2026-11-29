@@ -27,21 +27,31 @@
   <button>Aggiungi</button>
 </form>
 <ul></ul>
-<small>La lista si svuota ricaricando la pagina.</small>
+<small>La lista resta finché il server è acceso.</small>
 <script>
   // Difetto voluto: un calcolo inutile che blocca il telefono a ogni aggiunta
   function riordinaTutto() {
     const fine = performance.now() + 90;
     while (performance.now() < fine) { /* occupato */ }
   }
+  // Difetto voluto: il testo dell'utente viene inserito come codice della pagina
+  function mostra(lista) {
+    document.querySelector('ul').replaceChildren(...lista.map((cosa) => {
+      const voce = document.createElement('li');
+      voce.innerHTML = cosa;
+      return voce;
+    }));
+  }
+  // Difetto voluto: se il server non risponde non succede niente, e la lista sembra vuota
+  const chiedi = (opzioni) => fetch('/api/lista', opzioni).then((r) => r.json()).then((lista) => { mostra(lista); return true; }, () => false);
+  chiedi();
   document.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
     riordinaTutto();
     const campo = e.target.cosa;
-    const voce = document.createElement('li');
-    voce.textContent = campo.value;
-    document.querySelector('ul').append(voce);
-    campo.value = '';
+    const cosa = campo.value;
+    // Difetto voluto: il pulsante non si blocca durante l'invio, quindi toccandolo ancora si salva di nuovo
+    setTimeout(() => chiedi({ method: 'POST', body: JSON.stringify({ cosa }) }).then((salvato) => { if (salvato) campo.value = ''; }), 0);
   });
 </script>
 </body>

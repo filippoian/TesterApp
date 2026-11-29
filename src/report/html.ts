@@ -3,6 +3,17 @@ import { DISPOSITIVI } from '../motore/browser.ts';
 import type { Esempio, EsitoCompito, Gravita, NomeDispositivo, Risultato, Segnalazione } from '../tipi.ts';
 import { e, secondi } from './comuni.ts';
 import { sezionePrestazioni } from './prestazioni.ts';
+import { sezioneRobustezza } from './robustezza.ts';
+
+/** Passi, video e foto per rifare il problema. */
+function riproduzione(x: Esempio) {
+  const r = x.riproduzione;
+  if (!r) return '';
+  return `<details class="altri"><summary>Come riprodurlo <span class="tenue">(${e(r.conferme)})</span></summary>
+    <div class="prova"><ol>${r.passi.map((p) => `<li>${e(p)}</li>`).join('')}</ol>
+    ${r.video ? `<video src="${e(r.video)}" controls muted preload="metadata"></video>` : ''}
+    ${r.foto ? miniatura(r.foto, 'alla fine della prova') : ''}</div></details>`;
+}
 
 const nomeDispositivo = (d: string) => DISPOSITIVI[d as NomeDispositivo]?.etichetta ?? d;
 const GRAVITA: Gravita[] = ['alta', 'media', 'bassa'];
@@ -14,7 +25,9 @@ const copertura = (r: Risultato): [string, string, string][] => [
   r.prestazioni
     ? ['Velocità e ottimizzazione: scatti, blocchi, peso, memoria', 'fatto', 'Solo Chromium rallentato; si misurano i compiti scritti e le schermate elencate']
     : ['Velocità e ottimizzazione: scatti, blocchi, peso, memoria', 'non in questo giro', 'Si misurano con il comando «prestazioni»'],
-  ['Robustezza: doppi tocchi, dati assurdi, rete che cade', 'fase 3', ''],
+  r.robustezza
+    ? ['Robustezza: doppi tocchi, dati assurdi, rete che cade, indietro, ricarica', 'fatto', 'Sui compiti scritti e sulle schermate elencate']
+    : ['Robustezza: doppi tocchi, dati assurdi, rete che cade, indietro, ricarica', 'non in questo giro', 'Si prova con il comando «robustezza»'],
   ['Ogni singolo comando; funzioni mancanti o inutili', 'fase 4', 'Esplorazione con Claude Code: proposte, decidi tu'],
   ['Report finale e confronto prima/dopo', 'fase 5', ''],
   ['App native e telefono vero', 'fase 6', ''],
@@ -50,7 +63,7 @@ function dettaglioCompito(c: EsitoCompito) {
 
 function scheda(s: Segnalazione) {
   const dove = (lista: string[]) => `${lista.slice(0, 3).join(', ')}${lista.length > 3 ? ` e altre ${lista.length - 3}` : ''}`;
-  const riga = (x: Esempio) => `<li>${e(x.testo)} <span class="tenue">· ${e(dove(x.schermate))}${x.foto ? ` · <a href="${e(x.foto)}" target="_blank">foto</a>` : ''}</span></li>`;
+  const riga = (x: Esempio) => `<li>${e(x.testo)} <span class="tenue">· ${e(dove(x.schermate))}${x.foto ? ` · <a href="${e(x.foto)}" target="_blank">foto</a>` : ''}</span>${riproduzione(x)}</li>`;
   const [primi, altri] = [s.esempi.slice(0, 5), s.esempi.slice(5)];
   const esempi = primi.length ? `<ul>${primi.map(riga).join('')}</ul>
     ${altri.length ? `<details class="altri"><summary>Altri ${altri.length} esempi</summary><ul>${altri.map(riga).join('')}</ul></details>` : ''}` : '';
@@ -86,6 +99,7 @@ details,.segnalazione{background:var(--carta);border:1px solid var(--bordo);bord
 figcaption{font-size:12px;color:var(--tenue);margin-top:4px}video{max-width:280px;display:block;margin-bottom:12px;border-radius:10px}
 .griglia{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.griglia figure{flex:none}
 .primo{text-align:left}th:not(.primo){white-space:normal}td .altri p{margin:4px 0}.barre{padding:8px 14px}.barre div{display:grid;grid-template-columns:minmax(120px,2fr) 3fr auto;gap:12px;align-items:center;padding:3px 0;font-size:13px}.barre span:first-child{overflow-wrap:anywhere}.barre i{display:block;height:10px}.barre u{display:flex;justify-content:flex-end;height:100%;background:var(--bassa);border-radius:4px;overflow:hidden}.barre s{display:block;background:var(--carta);opacity:.65}
+.prova{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;margin-top:8px}.prova ol{margin:0;flex:1 1 260px}.prova video{width:220px;margin:0;border:1px solid var(--bordo)}.prova figure{flex:0 0 150px}ul.prove{padding-left:4px;list-style:none;font-size:14px;overflow-wrap:anywhere}
 .filtri{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}button{font:inherit;font-size:13px;border:1px solid var(--bordo);background:var(--carta);color:var(--testo);border-radius:99px;padding:5px 13px;cursor:pointer}
 button[aria-pressed=true]{background:var(--testo);color:var(--sfondo)}.segnalazione ul{margin:6px 0;padding-left:20px;font-size:14px;overflow-wrap:anywhere}.altri{border:0;padding:0;margin:0;font-size:14px}
 </style></head><body><main>
@@ -101,6 +115,7 @@ ${r.compiti.length ? `<h2>Compiti</h2>${tabellaCompiti(r.compiti)}${r.compiti.ma
 <p class="tenue">Sono trovate da regole automatiche: vanno valutate, non tutte sono per forza da correggere.</p>
 <div class="filtri">${bottoni('gravita', GRAVITA)}</div><div class="filtri">${bottoni('area', aree)}</div>
 ${r.segnalazioni.map(scheda).join('') || '<p>Nessuna segnalazione.</p>'}
+${r.robustezza ? sezioneRobustezza(r.robustezza) : ''}
 ${r.prestazioni ? sezionePrestazioni(r.prestazioni) : ''}
 ${r.schermate.length ? '<h2>Schermate visitate</h2>' : ''}
 ${[...new Set(r.schermate.map((s) => s.dispositivo))].map((d) => `<h3>${e(nomeDispositivo(d))}</h3><div class="griglia">${r.schermate.filter((s) => s.dispositivo === d)

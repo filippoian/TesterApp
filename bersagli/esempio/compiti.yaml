@@ -7,3 +7,5 @@ compiti:
       - scrivi: { campo: Cosa serve, testo: "Pane {unico}" }
       - tocca: Aggiungi
     riuscito_se: { testo: "Pane {unico}" }
+    # Dove contare quante volte il dato è stato salvato (serve alle prove sui doppioni)
+    verifica: { percorso: /, testo: "Pane {unico}" }

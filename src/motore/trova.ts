@@ -4,9 +4,9 @@ import type { Locator, Page } from 'playwright';
 
 export type Genere = 'tocco' | 'campo' | 'testo';
 
-function candidati(pagina: Page, nome: string, genere: Genere): Locator[] {
+function candidati(pagina: Page, nome: string, genere: Genere, soloEsatto: boolean): Locator[] {
   const lista: Locator[] = [];
-  for (const exact of [true, false]) {
+  for (const exact of soloEsatto ? [true] : [true, false]) {
     if (genere === 'tocco') {
       for (const ruolo of ['button', 'link', 'tab', 'radio', 'checkbox', 'switch', 'menuitem'] as const) {
         lista.push(pagina.getByRole(ruolo, { name: nome, exact }));
@@ -23,9 +23,9 @@ function candidati(pagina: Page, nome: string, genere: Genere): Locator[] {
 }
 
 /** Il primo elemento visibile con quel nome, entro il tempo dato; altrimenti null. */
-export async function trova(pagina: Page, nome: string, genere: Genere, massimoMs: number) {
+export async function trova(pagina: Page, nome: string, genere: Genere, massimoMs: number, soloEsatto = false) {
   const fine = Date.now() + massimoMs;
-  const lista = candidati(pagina, nome, genere);
+  const lista = candidati(pagina, nome, genere, soloEsatto);
   do {
     for (const candidato of lista) {
       const visibili = candidato.filter({ visible: true });

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note del capo</title>
+<style>
+  body { margin: 0; padding: 20px; font: 17px system-ui, sans-serif; color: #1c1c1e; background: #fff; }
+  a { display: block; padding: 12px 0; }
+</style>
+</head>
+<body>
+<h1>Note del capo</h1>
+<main></main>
+<script>
+  const scelta = new URLSearchParams(location.search).get('id');
+  fetch('/api/note').then((r) => r.json()).then((note) => {
+    // Difetto voluto: se la nota cercata non c'è, la pagina resta vuota senza dire niente
+    document.querySelector('main').replaceChildren(...note.filter((n) => !scelta || n.id === scelta).map((n) => {
+      const voce = document.createElement(scelta ? 'p' : 'a');
+      if (!scelta) voce.href = `/note.html?id=${n.id}`;
+      voce.textContent = n.testo;
+      return voce;
+    }));
+  });
+</script>
+</body>
+</html>
